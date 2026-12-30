@@ -24,7 +24,7 @@
 double ARRIVAL_RATE;		// tasa de llegada, como argumento del programa
 
 // algoritmo de reparto y política de planificación, argumentos opcionales del programa
-enum reparto  { REPARTO_ALEATORIO, REPARTO_CICLICO };
+enum reparto  { REPARTO_ALEATORIO, REPARTO_CICLICO, REPARTO_SQF, REPARTO_2RANDOM, REPARTO_2RRRANDOM };
 enum politica { POLITICA_FCFS };
 enum reparto  REPARTO  = REPARTO_ALEATORIO;
 enum politica POLITICA = POLITICA_FCFS;
@@ -135,13 +135,48 @@ static int reparto_ciclico(void)
 	static int siguiente = 0;
 	int s = siguiente;
 
-	siguiente++;
-	if (siguiente >= NUM_SERVERS){
-		siguiente = 0;
-	}
+	siguiente = (siguiente + 1) % NUM_SERVERS;
 	return s;
 }
 
+static int reparto_sqf(void)
+{
+	int min = 0; //inicialización con el servidor 0
+
+	for (int i = 1; i < NUM_SERVERS; i++) {
+		if (Nsystem[i] < Nsystem[min]) 
+			min = i;
+	}
+	return min;
+}
+
+static int reparto_2aleatorios(void)
+{
+	int s1 = uniform_int(0, NUM_SERVERS-1);
+	int s2 = uniform_int(0, NUM_SERVERS-1);
+
+	if(Nsystem[s1] < Nsystem[s2]){
+		return s1;
+	}
+
+	return s2; // en caso de que sean iguales o sea menor la cola de s2
+}
+
+static int reparto_2rryaleatorio(void)
+{
+	static int siguiente = 0;
+
+	int s1 = uniform_int(0, NUM_SERVERS-1);
+	int s2 = siguiente;
+
+	siguiente = (siguiente + 1) % NUM_SERVERS;
+
+	if(Nsystem[s1] < Nsystem[s2]){
+		return s1;
+	}
+
+	return s2; // en caso de que sean iguales o sea menor la cola de s2
+}
 
 // dispatcher function, recibe las peticiones de los clientes y las envía a los servidores
 void dispatcher(int argc, char *argv[])
@@ -176,6 +211,15 @@ void dispatcher(int argc, char *argv[])
 			break;
 		case REPARTO_CICLICO:
 			s = reparto_ciclico();
+			break;
+		case REPARTO_SQF:
+			s = reparto_sqf();
+			break;
+		case REPARTO_2RANDOM:
+			s = reparto_2aleatorios();
+			break;
+		case REPARTO_2RRRANDOM:
+			s = reparto_2rryaleatorio();
 			break;
 		}
 
@@ -394,6 +438,12 @@ int main(int argc, char *argv[])
 			REPARTO = REPARTO_ALEATORIO;
 		else if (strcmp(argv[3], "ciclico") == 0)
 			REPARTO = REPARTO_CICLICO;
+		else if (strcmp(argv[3], "sqf") == 0)
+			REPARTO = REPARTO_SQF;
+		else if (strcmp(argv[3], "2random") == 0)
+			REPARTO = REPARTO_2RANDOM;
+		else if (strcmp(argv[3], "2rrrandom") == 0)
+			REPARTO = REPARTO_2RRRANDOM;
 		else {
 			fprintf(stderr, "Algoritmo de reparto no implementado: %s\n", argv[3]);
 			exit(1);
